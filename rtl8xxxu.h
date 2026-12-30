@@ -6,6 +6,7 @@
  */
 
 #include <asm/byteorder.h>
+#include "compat.h"
 
 #define RTL8XXXU_DEBUG_REG_WRITE	0x01
 #define RTL8XXXU_DEBUG_REG_READ		0x02
@@ -1732,6 +1733,9 @@ struct rtl8xxxu_ra_report {
 	struct rate_info txrate;
 	u32 bit_rate;
 	u8 desc_rate;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 0, 0)
+	u8 bw;
+#endif
 };
 
 struct rtl8xxxu_ra_info {
@@ -1918,6 +1922,10 @@ struct rtl8xxxu_priv {
 	bool led_registered;
 	char led_name[32];
 	struct led_classdev led_cdev;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 5, 0)
+	struct work_struct led_work;
+	enum led_brightness led_brightness;
+#endif
 	DECLARE_BITMAP(mac_id_map, RTL8XXXU_MAX_MAC_ID_NUM);
 };
 

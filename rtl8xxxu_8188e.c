@@ -1556,13 +1556,23 @@ static void rtl8188e_rate_decision(struct rtl8xxxu_ra_info *ra)
 	    ra->drop > dropping_necessary[rate_id]) {
 		rtl8188e_rate_down(ra);
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 0, 0)
+		rtl8xxxu_update_ra_report(&priv->ra_report, ra->decision_rate,
+					  ra->rate_sgi, priv->ra_report.bw);
+#else
 		rtl8xxxu_update_ra_report(&priv->ra_report, ra->decision_rate,
 					  ra->rate_sgi, priv->ra_report.txrate.bw);
+#endif
 	} else if (ra->nsc_up > n_threshold_high[rate_id]) {
 		rtl8188e_rate_up(ra);
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 0, 0)
+		rtl8xxxu_update_ra_report(&priv->ra_report, ra->decision_rate,
+					  ra->rate_sgi, priv->ra_report.bw);
+#else
 		rtl8xxxu_update_ra_report(&priv->ra_report, ra->decision_rate,
 					  ra->rate_sgi, priv->ra_report.txrate.bw);
+#endif
 	}
 
 	if (ra->decision_rate == ra->pre_rate)
