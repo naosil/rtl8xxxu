@@ -1874,6 +1874,9 @@ struct rtl8xxxu_priv {
 
 	/* Ensure no added or deleted stas while iterating */
 	struct mutex sta_mutex;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 1, 0)
+	struct list_head sta_list;
+#endif
 	struct mutex h2c_mutex;
 	/* Protect the indirect register accesses of RTL8710BU. */
 	struct mutex syson_indirect_access_mutex;
@@ -1937,6 +1940,9 @@ DECLARE_EWMA(rssi, 10, 16);
 struct rtl8xxxu_sta_info {
 	struct ieee80211_sta *sta;
 	struct ieee80211_vif *vif;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 1, 0)
+	struct list_head list;
+#endif
 
 	u8 macid;
 	struct ewma_rssi avg_rssi;

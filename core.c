@@ -5085,7 +5085,7 @@ rtl8xxxu_bss_info_changed(struct ieee80211_hw *hw, struct ieee80211_vif *vif,
 	if (changed & BSS_CHANGED_BEACON_ENABLED) {
 		if (bss_conf->enable_beacon) {
 			rtl8xxxu_start_tx_beacon(priv);
-			schedule_delayed_work(&priv->update_beacon_work, 0);
+			schedule_work(&priv->update_beacon_work);
 		} else {
 			rtl8xxxu_stop_tx_beacon(priv);
 		}
@@ -5734,9 +5734,9 @@ static inline bool rtl8xxxu_is_packet_match_bssid(struct rtl8xxxu_priv *priv,
 
 static inline bool rtl8xxxu_is_sta_sta(struct rtl8xxxu_priv *priv)
 {
-	return (priv->vifs[0] && priv->vifs[0]->cfg.assoc &&
+	return (priv->vifs[0] && priv->vifs[0]->bss_conf.assoc &&
 		priv->vifs[0]->type == NL80211_IFTYPE_STATION) &&
-	       (priv->vifs[1] && priv->vifs[1]->cfg.assoc &&
+	       (priv->vifs[1] && priv->vifs[1]->bss_conf.assoc &&
 		priv->vifs[1]->type == NL80211_IFTYPE_STATION);
 }
 
@@ -7461,6 +7461,7 @@ static void rtl8xxxu_ra_iter(void *data, struct ieee80211_sta *sta)
 	rtl8xxxu_refresh_rate_mask(priv, signal, sta, false);
 }
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 1, 0)
 struct rtl8xxxu_stas_entry {
 	struct list_head list;
 	struct ieee80211_sta *sta;
@@ -7483,19 +7484,24 @@ static void rtl8xxxu_collect_sta_iter(void *data, struct ieee80211_sta *sta)
 	stas_entry->sta = sta;
 	list_add_tail(&stas_entry->list, &iter_stas->list);
 }
+#endif
 
 static void rtl8xxxu_watchdog_callback(struct work_struct *work)
 {
-
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 1, 0)
 	struct rtl8xxxu_iter_stas_data iter_data;
 	struct rtl8xxxu_stas_entry *sta_entry, *tmp;
+#else
+	struct rtl8xxxu_sta_info *sta_info;
+#endif
 	struct rtl8xxxu_priv *priv;
 
 	priv = container_of(work, struct rtl8xxxu_priv, ra_watchdog.work);
-	iter_data.priv = priv;
-	INIT_LIST_HEAD(&iter_data.list);
 
 	mutex_lock(&priv->sta_mutex);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 1, 0)
+	iter_data.priv = priv;
+	INIT_LIST_HEAD(&iter_data.list);
 	ieee80211_iterate_stations_atomic(priv->hw, rtl8xxxu_collect_sta_iter,
 					  &iter_data);
 	list_for_each_entry_safe(sta_entry, tmp, &iter_data.list, list) {
@@ -7503,6 +7509,10 @@ static void rtl8xxxu_watchdog_callback(struct work_struct *work)
 		rtl8xxxu_ra_iter(priv, sta_entry->sta);
 		kfree(sta_entry);
 	}
+#else
+	list_for_each_entry(sta_info, &priv->sta_list, list)
+		rtl8xxxu_ra_iter(priv, sta_info->sta);
+#endif
 	mutex_unlock(&priv->sta_mutex);
 
 	if (priv->fops->set_crystal_cap)
@@ -7651,6 +7661,10 @@ static int rtl8xxxu_sta_add(struct ieee80211_hw *hw,
 			break;
 		}
 	}
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 1, 0)
+	sta_info->sta = sta;
+	list_add_tail(&sta_info->list, &priv->sta_list);
+#endif
 	mutex_unlock(&priv->sta_mutex);
 
 	return 0;
@@ -7664,6 +7678,9 @@ static int rtl8xxxu_sta_remove(struct ieee80211_hw *hw,
 	struct rtl8xxxu_priv *priv = hw->priv;
 
 	mutex_lock(&priv->sta_mutex);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 1, 0)
+	list_del_init(&sta_info->list);
+#endif
 	if (vif->type == NL80211_IFTYPE_AP)
 		rtl8xxxu_release_macid(priv, sta_info->macid);
 	mutex_unlock(&priv->sta_mutex);
@@ -7932,6 +7949,9 @@ static int rtl8xxxu_probe(struct usb_interface *interface,
 	mutex_init(&priv->syson_indirect_access_mutex);
 	mutex_init(&priv->h2c_mutex);
 	mutex_init(&priv->sta_mutex);
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4, 1, 0)
+	INIT_LIST_HEAD(&priv->sta_list);
+#endif
 	INIT_LIST_HEAD(&priv->tx_urb_free_list);
 	spin_lock_init(&priv->tx_urb_lock);
 	INIT_LIST_HEAD(&priv->rx_urb_pending_list);
