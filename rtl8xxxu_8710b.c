@@ -1745,6 +1745,8 @@ static void rtl8710b_enable_rf(struct rtl8xxxu_priv *priv)
 	val32 |= OFDM_RF_PATH_RX_A | OFDM_RF_PATH_TX_A;
 	rtl8xxxu_write32(priv, REG_OFDM0_TRX_PATH_ENABLE, val32);
 
+	rtl8xxxu_write_rfreg(priv, RF_A, RF6052_REG_AC, 0x33d95);
+
 	rtl8xxxu_write8(priv, REG_TXPAUSE, 0x00);
 }
 

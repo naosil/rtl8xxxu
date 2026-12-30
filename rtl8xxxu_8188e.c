@@ -1277,7 +1277,12 @@ static void rtl8188eu_power_off(struct rtl8xxxu_priv *priv)
 
 static void rtl8188e_enable_rf(struct rtl8xxxu_priv *priv)
 {
+	u8 val8;
 	u32 val32;
+
+	val8 = rtl8xxxu_read8(priv, REG_LPLDO_CTRL);
+	val8 &= ~BIT(4);
+	rtl8xxxu_write8(priv, REG_LPLDO_CTRL, val8);
 
 	rtl8xxxu_write8(priv, REG_RF_CTRL, RF_ENABLE | RF_RSTB | RF_SDMRSTB);
 
@@ -1285,6 +1290,8 @@ static void rtl8188e_enable_rf(struct rtl8xxxu_priv *priv)
 	val32 &= ~(OFDM_RF_PATH_RX_MASK | OFDM_RF_PATH_TX_MASK);
 	val32 |= OFDM_RF_PATH_RX_A | OFDM_RF_PATH_TX_A;
 	rtl8xxxu_write32(priv, REG_OFDM0_TRX_PATH_ENABLE, val32);
+
+	rtl8xxxu_write_rfreg(priv, RF_A, RF6052_REG_AC, 0x33e60);
 
 	rtl8xxxu_write8(priv, REG_TXPAUSE, 0x00);
 }
@@ -1299,8 +1306,6 @@ static void rtl8188e_disable_rf(struct rtl8xxxu_priv *priv)
 
 	/* Power down RF module */
 	rtl8xxxu_write_rfreg(priv, RF_A, RF6052_REG_AC, 0);
-
-	rtl8188eu_active_to_emu(priv);
 }
 
 static void rtl8188e_usb_quirks(struct rtl8xxxu_priv *priv)
